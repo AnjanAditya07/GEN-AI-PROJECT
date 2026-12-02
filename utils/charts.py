@@ -140,7 +140,8 @@ def build_chart(df: pd.DataFrame, chart_type: str, spec: dict, title: str = None
         if chart_type == "bar" and has("x", "y"):
             fig = px.bar(df, x=spec["x"], y=spec["y"], color=color, title=title)
         elif chart_type == "line" and has("x", "y"):
-            fig = px.line(df, x=spec["x"], y=spec["y"], color=color, title=title)
+            fig = px.line(df, x=spec["x"], y=spec["y"], color=color, title=title, text=spec["y"], markers=True)
+            fig.update_traces(texttemplate="%{y:,.0f}", textposition="top center", cliponaxis=False)
         elif chart_type == "area" and has("x", "y"):
             fig = px.area(df, x=spec["x"], y=spec["y"], color=color, title=title)
         elif chart_type == "scatter" and has("x", "y"):
@@ -236,37 +237,3 @@ def auto_spec_from_intent(df: pd.DataFrame, intent: dict | None = None, requeste
         y = pick(["sales", "revenue", "total_sales", "segment_sales", "amount", "value", "orders", "units"], numeric)
     else:
         x = pick(["segment", "region", "state", "retailer", "product", "category", "sales_method", "channel", "date", "month", "quarter", "year"], categorical + datetime_)
-        if intent.get("driver_analysis") or intent.get("recommendation"):
-            y = pick(["impact_score", "segment_sales", "total_sales", "sales", "revenue", "difference", "pct_difference", "orders", "units"], numeric)
-        else:
-            y = pick(["total_sales", "segment_sales", "sales", "revenue", "amount", "value", "orders", "units", "impact_score", "difference", "pct_difference"], numeric)
-    if chart_type in ("bar", "line", "area") and x and y:
-        spec["x"], spec["y"] = x, y
-    if chart_type == "pie":
-        spec["names"], spec["values"] = x, y
-    if chart_type == "treemap":
-        spec["names"], spec["values"] = x, y
-
-    if chart_type == "line" and intent.get("trend"):
-        spec["title"] = "Sales Trend Over Time"
-    elif chart_type == "bar" and intent.get("ranking"):
-        spec["title"] = "Sales Ranking"
-    elif chart_type == "bar" and intent.get("comparison"):
-        spec["title"] = "Sales Comparison"
-    elif chart_type == "bar" and (intent.get("driver_analysis") or intent.get("recommendation")):
-        spec["title"] = "Sales Underperformance by Key Business Factor"
-    elif chart_type == "scatter":
-        spec["title"] = "Sales Relationship Analysis"
-    elif chart_type == "heatmap":
-        spec["title"] = "Sales Comparison Heatmap"
-    elif chart_type == "pie":
-        spec["title"] = "Sales Contribution"
-    elif chart_type == "treemap":
-        spec["title"] = "Sales Contribution by Segment"
-    elif chart_type == "histogram":
-        spec["title"] = "Sales Distribution"
-    elif chart_type == "box":
-        spec["title"] = "Sales Distribution by Segment"
-    elif chart_type == "area":
-        spec["title"] = "Sales Trend Over Time"
-    return {"type": chart_type, **spec}
