@@ -141,7 +141,13 @@ def build_chart(df: pd.DataFrame, chart_type: str, spec: dict, title: str = None
             fig = px.bar(df, x=spec["x"], y=spec["y"], color=color, title=title)
         elif chart_type == "line" and has("x", "y"):
             fig = px.line(df, x=spec["x"], y=spec["y"], color=color, title=title, text=spec["y"], markers=True)
-            fig.update_traces(texttemplate="%{y:,.0f}", textposition="top center", cliponaxis=False)
+            positions = ["top center" if i % 2 == 0 else "bottom center" for i in range(len(df))]
+            fig.update_traces(
+                texttemplate="%{y:.3s}",
+                textposition=positions,
+                textfont=dict(size=10),
+                cliponaxis=False,
+            )
         elif chart_type == "area" and has("x", "y"):
             fig = px.area(df, x=spec["x"], y=spec["y"], color=color, title=title)
         elif chart_type == "scatter" and has("x", "y"):
@@ -235,5 +241,3 @@ def auto_spec_from_intent(df: pd.DataFrame, intent: dict | None = None, requeste
     if chart_type in ("line", "area") and intent.get("trend") and (datetime_ or categorical) and numeric:
         x = pick(["date", "datetime", "timestamp", "time", "month", "quarter", "year"], datetime_ + categorical)
         y = pick(["sales", "revenue", "total_sales", "segment_sales", "amount", "value", "orders", "units"], numeric)
-    else:
-        x = pick(["segment", "region", "state", "retailer", "product", "category", "sales_method", "channel", "date", "month", "quarter", "year"], categorical + datetime_)
