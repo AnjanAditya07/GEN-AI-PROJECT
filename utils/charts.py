@@ -119,6 +119,28 @@ def infer_spec_for_type(df: pd.DataFrame, chart_type: str) -> dict:
     return spec
 
 
+def _smart_line_positions(series: pd.Series) -> list[str]:
+    """Place labels above peaks/slopes and below valleys so text avoids the line."""
+    vals = pd.to_numeric(series, errors="coerce").tolist()
+    n = len(vals)
+    positions = []
+    for i in range(n):
+        curr = vals[i]
+        prev_val = vals[i - 1] if i > 0 else curr
+        next_val = vals[i + 1] if i < n - 1 else curr
+        if pd.isna(curr):
+            positions.append("top center")
+        elif curr < prev_val and curr <= next_val:
+            positions.append("bottom center")
+        elif curr >= prev_val and curr > next_val:
+            positions.append("top center")
+        elif i % 2 == 1 and curr <= prev_val:
+            positions.append("bottom center")
+        else:
+            positions.append("top center")
+    return positions
+
+
 def build_chart(df: pd.DataFrame, chart_type: str, spec: dict, title: str = None):
     """
     Render a Plotly figure for the given type + spec against df.
@@ -141,7 +163,7 @@ def build_chart(df: pd.DataFrame, chart_type: str, spec: dict, title: str = None
             fig = px.bar(df, x=spec["x"], y=spec["y"], color=color, title=title)
         elif chart_type == "line" and has("x", "y"):
             fig = px.line(df, x=spec["x"], y=spec["y"], color=color, title=title, text=spec["y"], markers=True)
-            positions = ["top center" if i % 2 == 0 else "bottom center" for i in range(len(df))]
+            positions = _smart_line_positions(df[spec["y"]]) if not color else "top center"
             fig.update_traces(
                 texttemplate="%{y:.3s}",
                 textposition=positions,
@@ -225,19 +247,3 @@ def auto_spec_from_intent(df: pd.DataFrame, intent: dict | None = None, requeste
     spec = infer_spec_for_type(df, chart_type)
     if not spec:
         return {"type": "none"}
-
-    # Prefer business-relevant fields when present.
-    def pick(patterns, pool):
-        for p in patterns:
-            for c in pool:
-                if p in c.casefold():
-                    return c
-        return pool[0] if pool else None
-
-    # Trend charts must use time on X and the sales/revenue metric on Y.
-    # This is deliberately handled locally so a user request such as
-    # "show sales trend chart" cannot accidentally select a segment column
-    # or an impact score as the axis.
-    if chart_type in ("line", "area") and intent.get("trend") and (datetime_ or categorical) and numeric:
-        x = pick(["date", "datetime", "timestamp", "time", "month", "quarter", "year"], datetime_ + categorical)
-        y = pick(["sales", "revenue", "total_sales", "segment_sales", "amount", "value", "orders", "units"], numeric)
